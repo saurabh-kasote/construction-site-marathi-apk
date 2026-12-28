@@ -39,6 +39,8 @@ jobs:
           android.api = 33
           android.minapi = 21
           android.ndk = 25b
+          android.sdk = 33
+          android.build_tools_version = 34.0.0
           android.accept_sdk_license = True
           android.archs = arm64-v8a
 
@@ -46,6 +48,16 @@ jobs:
           log_level = 2
           warn_on_root = 0
           EOF
+
+      - name: Pre-accept SDK licenses & install build-tools
+        run: |
+          mkdir -p ~/.buildozer/android/platform/android-sdk/licenses
+          yes | buildozer android debug --dry-run || true
+          SDKMANAGER=$(find ~/.buildozer/android/platform/android-sdk -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$HOME/.buildozer/android/platform/android-sdk" --licenses || true
+            yes | "$SDKMANAGER" --sdk_root="$HOME/.buildozer/android/platform/android-sdk" "platform-tools" "platforms;android-33" "build-tools;34.0.0" || true
+          fi
 
       - name: Build Android APK
         run: |
