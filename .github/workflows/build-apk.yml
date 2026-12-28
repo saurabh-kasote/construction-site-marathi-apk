@@ -11,53 +11,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Build APK in Buildozer Docker
+        uses: docker://kivy/buildozer:latest
         with:
-          python-version: '3.11'
+          args: >
+            bash -lc '
+              set -e
+              cat <<EOF > buildozer.spec
+              [app]
+              title = BandhkamSite
+              package.name = bandhkamsite
+              package.domain = com.saurabh
+              source.dir = .
+              source.include_exts = py,png,jpg,kv,atlas,ttf
+              version = 1.0
+              requirements = python3,kivy
+              orientation = portrait
+              fullscreen = 0
+              android.permissions =
+              android.api = 33
+              android.minapi = 21
+              android.ndk = 25b
+              android.accept_sdk_license = True
+              android.archs = arm64-v8a
 
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-34 build-tools;34.0.0
-          cmdline-tools-version: 11076708
-          accept-android-sdk-licenses: true
-
-      - name: Install Buildozer dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses-dev cmake libffi-dev libssl-dev libltdl-dev
-          python3 -m pip install --upgrade pip setuptools wheel
-          pip install --upgrade buildozer cython==0.29.36
-
-      - name: Write buildozer.spec
-        run: |
-          cat <<EOF > buildozer.spec
-          [app]
-          title = BandhkamSite
-          package.name = bandhkamsite
-          package.domain = com.saurabh
-          source.dir = .
-          source.include_exts = py,png,jpg,kv,atlas,ttf
-          version = 1.0
-          requirements = python3,kivy
-          orientation = portrait
-          fullscreen = 0
-          android.permissions =
-          android.api = 34
-          android.minapi = 21
-          android.ndk = 28c
-          android.sdk_path = ${ANDROID_SDK_ROOT}
-          android.accept_sdk_license = True
-          android.archs = arm64-v8a
-
-          [buildozer]
-          log_level = 2
-          warn_on_root = 0
-          EOF
-
-      - name: Build Android APK
-        run: |
-          set -o pipefail
-          buildozer -v android debug 2>&1 | tee buildozer.log
+              [buildozer]
+              log_level = 2
+              warn_on_root = 1
+              EOF
+              buildozer android debug
+            '
 
       - name: Upload APK Artifact
         if: always()
@@ -66,4 +49,4 @@ jobs:
           name: BandhkamSite-Android-APK
           path: |
             bin/*.apk
-            buildozer.log
+            .buildozer/logs/*.txt
