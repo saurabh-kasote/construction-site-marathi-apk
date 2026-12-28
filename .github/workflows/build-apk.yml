@@ -32,26 +32,29 @@ jobs:
           p = Path("buildozer.spec")
           text = p.read_text(encoding="utf-8")
 
-          def set_key(key, val):
-              nonlocal text
+          def set_key(content, key, val):
               pattern = rf"^\s*#?\s*{re.escape(key)}\s*=.*$"
               line = f"{key} = {val}"
-              if re.search(pattern, text, flags=re.M):
-                  text = re.sub(pattern, line, text, flags=re.M)
-              else:
-                  text += f"\n{line}\n"
+              if re.search(pattern, content, flags=re.M):
+                  return re.sub(pattern, line, content, flags=re.M)
+              return content + f"\n{line}\n"
 
-          set_key("title", "BandhkamSite")
-          set_key("package.name", "bandhkamsite")
-          set_key("package.domain", "com.saurabh")
-          set_key("source.include_exts", "py,png,jpg,kv,atlas,ttf")
-          set_key("requirements", "python3,kivy")
-          set_key("orientation", "portrait")
-          set_key("android.permissions", "")
-          set_key("android.api", "33")
-          set_key("android.minapi", "21")
-          set_key("android.ndk", "25b")
-          set_key("android.accept_sdk_license", "True")
+          updates = [
+              ("title", "BandhkamSite"),
+              ("package.name", "bandhkamsite"),
+              ("package.domain", "com.saurabh"),
+              ("source.include_exts", "py,png,jpg,kv,atlas,ttf"),
+              ("requirements", "python3,kivy"),
+              ("orientation", "portrait"),
+              ("android.permissions", ""),
+              ("android.api", "33"),
+              ("android.minapi", "21"),
+              ("android.ndk", "25b"),
+              ("android.accept_sdk_license", "True"),
+          ]
+          for key, val in updates:
+              text = set_key(text, key, val)
+
           p.write_text(text, encoding="utf-8")
           EOF
 
