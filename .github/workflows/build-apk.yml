@@ -15,25 +15,54 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Cache Buildozer & Android SDK/NDK
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildozer
+          key: buildozer-${{ runner.os }}-${{ hashFiles('.github/workflows/build-apk.yml', 'main.py') }}
+          restore-keys: |
+            buildozer-${{ runner.os }}-
+
       - name: Install Buildozer dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses-dev cmake libffi-dev libssl-dev
+          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses-dev cmake libffi-dev libssl-dev libltdl-dev
           python3 -m pip install --upgrade pip setuptools wheel
           pip install --upgrade buildozer cython==0.29.36
 
-      - name: Initialize buildozer.spec
+      - name: Configure buildozer.spec
         run: |
           buildozer init
-          sed -i 's/title = My Application/title = BandhkamSite/' buildozer.spec
-          sed -i 's/package.name = myapp/package.name = bandhkamsite/' buildozer.spec
-          sed -i 's/package.domain = org.example/package.domain = com.saurabh/' buildozer.spec
-          sed -i 's/requirements = python3,kivy/requirements = python3,kivy/' buildozer.spec
-          sed -i 's/#android.permissions = INTERNET/android.permissions = /' buildozer.spec
-          sed -i 's/#android.accept_sdk_license = False/android.accept_sdk_license = True/' buildozer.spec
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          spec_path = Path("buildozer.spec")
+          text = spec_path.read_text(encoding="utf-8")
+
+          replacements = {
+              "title = My Application": "title = BandhkamSite",
+              "package.name = myapp": "package.name = bandhkamsite",
+              "package.domain = org.example": "package.domain = com.saurabh",
+              "requirements = python3,kivy": "requirements = python3,kivy",
+              "#android.permissions = INTERNET": "android.permissions = ",
+              "#android.api = 33": "android.api = 34",
+              "#android.minapi = 21": "android.minapi = 21",
+              "#android.ndk = 25b": "android.ndk = 25b",
+              "#android.accept_sdk_license = False": "android.accept_sdk_license = True",
+          }
+
+          for old, new in replacements.items():
+              if old in text:
+                  text = text.replace(old, new)
+
+          if "android.build_tools_version" not in text:
+              text += '\nandroid.build_tools_version = 34.0.0\n'
+
+          spec_path.write_text(text, encoding="utf-8")
+          EOF
 
       - name: Build Android APK
-        run: buildozer android debug
+        run: yes | buildozer android debug
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
