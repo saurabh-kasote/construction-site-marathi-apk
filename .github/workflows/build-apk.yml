@@ -22,6 +22,20 @@ jobs:
           python3 -m pip install --upgrade pip setuptools wheel
           pip install --upgrade buildozer cython==0.29.36
 
+      - name: Install Android Command-Line Tools
+        run: |
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          rm -rf "$SDK_ROOT"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+          unzip -q /tmp/cmdline-tools.zip -d /tmp/cmd
+          mv /tmp/cmd/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
+
       - name: Write buildozer.spec
         run: |
           cat <<'EOF' > buildozer.spec
@@ -36,11 +50,9 @@ jobs:
           orientation = portrait
           fullscreen = 0
           android.permissions =
-          android.api = 33
+          android.api = 34
           android.minapi = 21
-          android.ndk = 25b
-          android.sdk = 33
-          android.build_tools_version = 34.0.0
+          android.ndk = 28c
           android.accept_sdk_license = True
           android.archs = arm64-v8a
 
@@ -48,16 +60,6 @@ jobs:
           log_level = 2
           warn_on_root = 0
           EOF
-
-      - name: Pre-accept SDK licenses & install build-tools
-        run: |
-          mkdir -p ~/.buildozer/android/platform/android-sdk/licenses
-          yes | buildozer android debug --dry-run || true
-          SDKMANAGER=$(find ~/.buildozer/android/platform/android-sdk -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$HOME/.buildozer/android/platform/android-sdk" --licenses || true
-            yes | "$SDKMANAGER" --sdk_root="$HOME/.buildozer/android/platform/android-sdk" "platform-tools" "platforms;android-33" "build-tools;34.0.0" || true
-          fi
 
       - name: Build Android APK
         run: |
