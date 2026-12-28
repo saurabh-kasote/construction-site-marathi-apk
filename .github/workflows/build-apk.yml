@@ -15,6 +15,12 @@ jobs:
         with:
           python-version: '3.11'
 
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-34 build-tools;34.0.0
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+
       - name: Install Buildozer dependencies
         run: |
           sudo apt-get update
@@ -22,23 +28,9 @@ jobs:
           python3 -m pip install --upgrade pip setuptools wheel
           pip install --upgrade buildozer cython==0.29.36
 
-      - name: Install Android Command-Line Tools
-        run: |
-          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
-          rm -rf "$SDK_ROOT"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
-          unzip -q /tmp/cmdline-tools.zip -d /tmp/cmd
-          mv /tmp/cmd/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses
-          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
-            "platform-tools" \
-            "platforms;android-34" \
-            "build-tools;34.0.0"
-
       - name: Write buildozer.spec
         run: |
-          cat <<'EOF' > buildozer.spec
+          cat <<EOF > buildozer.spec
           [app]
           title = BandhkamSite
           package.name = bandhkamsite
@@ -53,6 +45,7 @@ jobs:
           android.api = 34
           android.minapi = 21
           android.ndk = 28c
+          android.sdk_path = ${ANDROID_SDK_ROOT}
           android.accept_sdk_license = True
           android.archs = arm64-v8a
 
@@ -64,7 +57,7 @@ jobs:
       - name: Build Android APK
         run: |
           set -o pipefail
-          yes | buildozer -v android debug 2>&1 | tee buildozer.log
+          buildozer -v android debug 2>&1 | tee buildozer.log
 
       - name: Upload APK Artifact
         if: always()
