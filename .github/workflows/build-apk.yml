@@ -22,45 +22,32 @@ jobs:
           python3 -m pip install --upgrade pip setuptools wheel
           pip install --upgrade buildozer cython==0.29.36
 
-      - name: Configure buildozer.spec
+      - name: Write buildozer.spec
         run: |
-          buildozer init
-          python3 - <<'EOF'
-          from pathlib import Path
-          import re
+          cat <<'EOF' > buildozer.spec
+          [app]
+          title = BandhkamSite
+          package.name = bandhkamsite
+          package.domain = com.saurabh
+          source.dir = .
+          source.include_exts = py,png,jpg,kv,atlas,ttf
+          version = 1.0
+          requirements = python3,kivy
+          orientation = portrait
+          fullscreen = 0
+          android.permissions =
+          android.api = 33
+          android.minapi = 21
+          android.ndk = 25b
+          android.accept_sdk_license = True
+          android.archs = arm64-v8a
 
-          p = Path("buildozer.spec")
-          text = p.read_text(encoding="utf-8")
-
-          def set_key(content, key, val):
-              pattern = rf"^\s*#?\s*{re.escape(key)}\s*=.*$"
-              line = f"{key} = {val}"
-              if re.search(pattern, content, flags=re.M):
-                  return re.sub(pattern, line, content, flags=re.M)
-              return content + f"\n{line}\n"
-
-          updates = [
-              ("title", "BandhkamSite"),
-              ("package.name", "bandhkamsite"),
-              ("package.domain", "com.saurabh"),
-              ("source.include_exts", "py,png,jpg,kv,atlas,ttf"),
-              ("requirements", "python3,kivy"),
-              ("orientation", "portrait"),
-              ("android.permissions", ""),
-              ("android.api", "33"),
-              ("android.minapi", "21"),
-              ("android.ndk", "25b"),
-              ("android.accept_sdk_license", "True"),
-          ]
-          for key, val in updates:
-              text = set_key(text, key, val)
-
-          p.write_text(text, encoding="utf-8")
+          [buildozer]
+          log_level = 2
+          warn_on_root = 0
           EOF
 
       - name: Build Android APK
-        env:
-          YES_TO_ALL: "1"
         run: |
           set -o pipefail
           yes | buildozer -v android debug 2>&1 | tee buildozer.log
