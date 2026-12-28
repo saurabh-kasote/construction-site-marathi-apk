@@ -5,54 +5,71 @@ on:
   push:
     branches:
       - main
-      - master
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: bandhkam-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
+    name: Build BandhkamSite APK
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
     env:
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
       PYTHONFORANDROID_PREREQUISITES_INSTALL_INTERACTIVE: "0"
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.11"
 
-      - name: Setup Java
+      - name: Set up Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Install Linux dependencies
+        shell: bash
         run: |
+          set -euo pipefail
+
           sudo apt-get update
 
           sudo apt-get install -y \
-            git zip unzip \
-            openjdk-17-jdk \
-            python3-pip \
-            python3-virtualenv \
-            autoconf libtool pkg-config \
+            git \
+            zip \
+            unzip \
+            autoconf \
+            libtool \
+            pkg-config \
             zlib1g-dev \
-            libncurses5-dev \
-            libncursesw5-dev \
+            libncurses-dev \
             libtinfo6 \
-            cmake libffi-dev libssl-dev \
-            automake autopoint gettext
+            cmake \
+            libffi-dev \
+            libssl-dev \
+            automake \
+            autopoint \
+            gettext \
+            build-essential
 
       - name: Install Buildozer
+        shell: bash
         run: |
+          set -euo pipefail
+
           python -m pip install --upgrade pip setuptools wheel
 
           python -m pip install \
@@ -61,76 +78,102 @@ jobs:
             virtualenv
 
           buildozer --version
+          cython --version
+          java -version
 
-      - name: Setup Android SDK
+      - name: Install Android SDK components
         uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: 15859902
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;28.2.13676358'
 
-      - name: Verify SDK and configure compatibility
+      - name: Configure legacy SDK Manager path
         shell: bash
         run: |
           set -euo pipefail
 
-          SDK="/usr/local/lib/android/sdk"
+          SDK="$ANDROID_SDK_ROOT"
+          REAL_SDKMANAGER="$SDK/cmdline-tools/22.0/bin/sdkmanager"
 
-          echo "SDK root: $SDK"
+          echo "Checking Android SDK..."
 
+          test -x "$REAL_SDKMANAGER"
           test -d "$SDK/platforms/android-35"
           test -d "$SDK/build-tools/35.0.0"
           test -d "$SDK/ndk/28.2.13676358"
 
-          CMDLINE="$SDK/cmdline-tools/22.0/bin"
+          # Buildozer expects tools/bin/sdkmanager.
+          # Do not symlink the original bin directory.
+          mkdir -p "$SDK/tools/bin"
 
-          test -x "$CMDLINE/sdkmanager"
+          cat > "$SDK/tools/bin/sdkmanager" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
 
-          mkdir -p "$SDK/tools"
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?SDK not configured}}"
 
-          if [ ! -e "$SDK/tools/bin" ]; then
-            ln -s "$CMDLINE" "$SDK/tools/bin"
-          fi
+          exec "$SDK/cmdline-tools/22.0/bin/sdkmanager" "$@"
+          EOF
 
-          test -x "$SDK/tools/bin/sdkmanager"
+          chmod +x "$SDK/tools/bin/sdkmanager"
 
-          echo "SDK compatibility verified."
+          echo "Testing the exact SDK Manager path used by Buildozer..."
 
-          sdkmanager --list_installed
+          "$SDK/tools/bin/sdkmanager" \
+            --sdk_root="$SDK" \
+            --list
 
-      - name: Verify application
+          echo "SDK Manager test passed."
+
+      - name: Verify project configuration
+        shell: bash
         run: |
+          set -euo pipefail
+
           test -f main.py
           test -f buildozer.spec
 
-          echo "Application and configuration found."
+          python -m py_compile main.py
 
-      - name: Build APK
+          echo "Application files verified."
+
+      - name: Build debug APK
         shell: bash
         run: |
           set -euo pipefail
 
           buildozer -v android debug
 
-      - name: Verify APK
+      - name: Verify APK output
         shell: bash
         run: |
           set -euo pipefail
 
-          APK=$(find bin -maxdepth 1 -type f \
-            -name '*.apk' -print -quit)
+          if ! find bin -maxdepth 1 -type f \
+            -name '*.apk' -print -quit | grep -q .; then
 
-          if [ -z "$APK" ]; then
-            echo "APK generation failed."
+            echo "ERROR: APK was not generated."
             exit 1
           fi
 
-          echo "APK generated successfully:"
-          ls -lh "$APK"
+          echo "APK successfully generated:"
+          ls -lh bin/*.apk
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: BandhkamSite-Android-APK
           path: bin/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BandhkamSite-Build-Logs
+          path: |
+            .buildozer/logs/
+            .buildozer/android/platform/
+          if-no-files-found: ignore
+          retention-days: 7
