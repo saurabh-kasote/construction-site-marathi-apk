@@ -33,19 +33,19 @@ jobs:
 
           [buildozer]
           log_level = 2
-          warn_on_root = 0
+          warn_on_root = 1
           EOF
 
       - name: Build APK in Buildozer Docker
-        uses: docker://kivy/buildozer:latest
-        with:
-          entrypoint: /bin/bash
-          args: >
-            -lc '
-              set -e
-              export HOME=/github/home
-              yes | buildozer android debug
-            '
+        run: |
+          mkdir -p "$RUNNER_TEMP/buildozer-home"
+          docker run --rm \
+            --workdir /github/workspace \
+            -e HOME=/github/home \
+            -v "$GITHUB_WORKSPACE:/github/workspace" \
+            -v "$RUNNER_TEMP/buildozer-home:/github/home" \
+            kivy/buildozer:latest \
+            /bin/bash -lc 'set -euo pipefail; yes | buildozer android debug'
 
       - name: Upload APK Artifact
         if: always()
