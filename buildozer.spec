@@ -6,6 +6,7 @@ package.name = bandhkamsite
 package.domain = com.saurabh
 
 source.dir = .
+
 source.include_exts = py,kv,png,jpg,jpeg,atlas,ttf,otf,json,txt,csv
 
 version = 1.0
@@ -19,6 +20,7 @@ android.permissions =
 
 android.api = 35
 android.minapi = 24
+
 android.ndk = 28c
 android.ndk_api = 24
 
